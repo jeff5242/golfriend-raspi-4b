@@ -111,6 +111,7 @@ static void on_scanner_line(const char *line, void *ctx)
     post(APP_EV_LINE, line);
 }
 
+#if CONFIG_GOLF_CAMERA_SCAN
 /* 鏡頭讀到 QR Code：先顯示在輸入畫面，倒數後自動送出（APP_ST_SCANNED） */
 static void on_camera_code(const char *code, void *ctx)
 {
@@ -133,6 +134,7 @@ static void on_camera_preview(const uint8_t *gray, int w, int h, void *ctx)
     (void)ctx;
     ui_set_scan_preview(gray, w, h);
 }
+#endif
 
 /* 除錯主控台的鏡頭指令：v = 把下一張鏡頭影像送回電腦 */
 static void on_debug_key(int c)
@@ -684,6 +686,7 @@ void app_main(void)
     if (scanner_start(on_scanner_line, on_scanner_key, NULL) != ESP_OK) {
         ESP_LOGE(TAG, "scanner disabled");
     }
+#if CONFIG_GOLF_CAMERA_SCAN
     /* 鏡頭掃 QR Code。沒有鏡頭或啟動失敗時，鍵盤與掃碼器照常可用。 */
     const camera_observer_t observer = {
         .on_status = on_camera_status, .on_preview = on_camera_preview};
@@ -691,6 +694,9 @@ void app_main(void)
     if (camera_start(on_camera_code, NULL) != ESP_OK) {
         ESP_LOGE(TAG, "camera disabled");
     }
+#else
+    ESP_LOGI(TAG, "camera scan off for this board (GOLF_CAMERA_SCAN)");
+#endif
     ui_set_debug_key_handler(on_debug_key);
 
     if (xTaskCreate(ping_task, "ping", PING_TASK_STACK, NULL, 3, NULL) != pdPASS) {

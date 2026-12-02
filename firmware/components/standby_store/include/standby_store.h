@@ -3,7 +3,7 @@
  * 各場館的待機圖：存在 Flash 的 "standby" 分割區，不必重新編譯韌體就能換圖。
  * 來源是 TF 卡上的 standby.jpg（開機時匯入）。分割區沒有圖時，畫面用編進韌體的預設圖。
  *
- * 圖片規格：1024x600、baseline JPEG（不是 progressive）、檔案小於分割區大小。
+ * 圖片規格：和螢幕同解析度（Guition 1024x600、Waveshare 4B 720x720）、baseline JPEG（不是 progressive）、檔案小於分割區大小。
  */
 #include <stdbool.h>
 #include <stdint.h>

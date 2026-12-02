@@ -191,6 +191,7 @@ cd esp-idf-v5.5.6 && ./install.sh esp32p4
 1. `idf.py menuconfig` 設定 WiFi SSID、密碼、裝置代碼、`GOLF_MOTOR_GPIO`。這些值只存在 `sdkconfig`，不進 git。
 2. **第一次燒錄時，馬達腳位先不接繼電器。**
 3. `idf.py -p /dev/cu.usbmodem101 flash monitor`
+   （Waveshare 4B 用 `tools/idf_board.sh ws4b ...`，見第 8 節。）
 4. 通過條件：
    - 開機 log 沒有 panic、沒有重開機循環（觀察 40 秒，`ESP-ROM:` 只出現 1 次）。
    - 看得到 `Identified slave [esp32c6]`。**WiFi SSID 空白時程式不啟動 C6，看不到這行**；只想檢查 C6 時，可以先填一個假的 SSID。
@@ -418,3 +419,132 @@ OTA 的保護與缺口：
 - C6 2.3.0 搭配 host 2.11.7，有 API 流量、長時間（數小時）執行時是否穩定。閒置 30 分鐘已測，見 4.1。
 - 打 API、出球還沒測。
 - `resp code [12298]` 的原因。
+
+## 8. 第二塊板子：Waveshare ESP32-P4-WIFI6-Touch-LCD-4B（2026-12-03）
+
+單獨的 4B，沒有「86 Panel」底板。所以沒有內建繼電器、RS485、網路孔、6–30 V 電源端子。
+
+### 8.1 實測規格與 Guition 的差別
+
+來源欄：「實測」＝ esptool 或我們的韌體開機 log；「備份」＝原廠韌體備份裡的字串；
+「BSP」＝原廠套件 `waveshare/esp32_p4_wifi6_touch_lcd_4b` 3.0.1；「文件」＝ docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B。
+
+| 項目 | Waveshare 4B | Guition JC1060P470C | 來源 |
+|---|---|---|---|
+| 晶片 | ESP32-P4 **v3.2** | ESP32-P4 v1.3 | 實測 |
+| Flash | 32 MB | 16 MB | 實測 |
+| PSRAM | 32 MB，200 MHz | 32 MB | 實測 |
+| 面板 | 4 吋 **720x720**，ST7703，MIPI-DSI 2 lane 480 Mbps，像素時脈 38 MHz | 7 吋 1024x600，JD9165 | 備份＋BSP，實測可顯示 |
+| 面板重置 | GPIO27 | GPIO0 | BSP |
+| 背光 | GPIO26，PWM 5 kHz，**反相** | GPIO23，PWM 20 kHz | BSP |
+| 背光升壓開關 | GPIO33（BL_EN）。原廠 BSP 與我們的程式都沒有控制它 | 沒有 | 文件 |
+| 板上 3.3 V | 晶片內建 LDO 第 4 路固定 3.3 V，螢幕初始化前必須先開 | 第 4 路只給 TF 卡 | BSP |
+| MIPI D-PHY 電源 | LDO 第 3 路 2.5 V | 相同 | BSP |
+| 觸控 | GT911，I2C SDA GPIO7／SCL GPIO8，位址 0x5D，不用 RST／INT（輪詢） | 相同 | 實測 |
+| 觸控重置 | 文件寫 GPIO23；BSP 設「不接」。我們照 BSP，沒有用到 | 沒有接 | 文件／BSP |
+| WiFi | ESP32-C6-MINI-1U，SDIO slot 1：CLK18 CMD19 D0–D3 14–17，重置 GPIO54 | 相同腳位 | 實測 |
+| C6 韌體版本 | 回報 0.0.0（`Version mismatch: Host [2.11.0] > Co-proc [0.0.0]`），可以連線 | 2.3.0 | 實測 |
+| TF 卡 | SDMMC slot 0：GPIO39–44；電源控制 GPIO45（文件） | 相同腳位 | BSP |
+| 鏡頭 | **沒有鏡頭**，只有 15-pin 1.0 mm MIPI-CSI 接座（2 lane）。原廠韌體內含 OV5647 驅動 | 內建 OV02C10 | 文件＋備份 |
+| 音訊 | ES8311＋ES7210，I2S GPIO9–13，擴大機 GPIO53。沒有用到 | 沒有 | BSP |
+| 有線網路 | 板上有 IP101 PHY，但沒有底板就沒有網路孔 | 有網路孔 | 文件 |
+| 序列埠 | 「USB TO UART」Type-C 孔，WCH 晶片（VID 0x1A86、PID 0x55D3），接 UART0（GPIO37／38） | P4 內建 USB Serial/JTAG | 實測 |
+| Mac 上的埠名 | `/dev/cu.usbmodem5CF71880091`，macOS 內建驅動 | `/dev/cu.usbmodem101` | 實測 |
+| Secure Boot／Flash 加密 | 都沒有開 | 都沒有開 | 實測 |
+
+兩個 Type-C 孔：燒錄用的是「USB TO UART」。這一塊實物上，它**不是**靠近燈號與 reset 鍵的那一個。
+接錯孔時 Mac 完全看不到裝置；接對時要等 1–2 秒才出現埠名。
+
+### 8.2 原廠韌體備份
+
+| 項目 | 內容 |
+|---|---|
+| 位置 | `~/esp/backups/waveshare-4b/factory-80f1b2db75b4.bin`（檔名後段是 MAC） |
+| 大小 | 33554432 bytes（整顆 32 MB） |
+| SHA-256 | `d04c9aa1a3ccb6df116c859baed00b897361b6460c65c5fd4d6a04c8de69e1f0` |
+| 還原 | `esptool.py -p <埠> -b 460800 write_flash 0 <備份檔>`。不得加 `--force` |
+
+尚未放第二份備份。原廠韌體開機後不印 log，所以原廠狀態下讀不到 C6 版本。
+
+### 8.3 建置與燒錄
+
+晶片 v1.3 與 v3.2 的韌體不能互用（開機程式會檢查版本），所以兩塊板子各有一份設定與 build 目錄：
+
+```bash
+tools/idf_board.sh guition build                                   # sdkconfig ＋ build/
+tools/idf_board.sh ws4b -p /dev/cu.usbmodem5CF71880091 build flash # sdkconfig.ws4b ＋ build_ws4b/
+```
+
+- 板子由 menuconfig 的 `GOLF_BOARD` 決定。Waveshare 的預設值在 `sdkconfig.defaults.ws4b`
+  （晶片版本、32 MB Flash、`GOLF_CAMERA_SCAN` 關閉），疊在 `sdkconfig.defaults` 之後。
+- `sdkconfig.local`（不進 git）存在時最後疊上去，放 WiFi、裝置代碼。
+- 預設值只在 `sdkconfig.ws4b` 還不存在時套用。之後要改設定，用
+  `tools/idf_board.sh ws4b menuconfig`。
+- OTA：兩塊板子的韌體檔必須分開放，不得互相更新。
+- 抓畫面：`python3 tools/ui_capture.py <埠> out.png [字元]`。這塊板子的 log 與抓畫面共用 UART0，
+  log 剛好插進來時會回報「序列埠資料毀損」，重抓一次即可。
+
+程式裡和板子有關的位置：
+
+| 檔案 | 內容 |
+|---|---|
+| `components/ui/ui_board.h` | 解析度、面板重置、背光、LDO |
+| `components/ui/ui_panel_st7703.c`／`ui_panel_jd9165.c` | 各板子的面板初始化 |
+| `components/ui/ui_input.c` | 輸入畫面：寬螢幕左右排，方形螢幕上下排 |
+| `components/ui/assets/standby_720x720.jpg` | 內建待機圖（由 1024x600 那張裁切補白） |
+| `components/tfcard/tfcard.c` | TF 卡 IO 電源的做法 |
+| `components/ui/ui_debug.c` | 除錯主控台讀哪一個序列埠 |
+
+### 8.4 2026-12-03 實機結果
+
+| 項目 | 狀態 |
+|---|---|
+| 開機、沒有 panic | 已驗證（開機 log，`chip revision: v3.2`、`Found 32MB PSRAM device`） |
+| 面板初始化 | 已驗證（`Waveshare 4B: panel ST7703 720x720 ready`） |
+| 6 個畫面的排版（待機、輸入、確認、出球中、錯誤、系統選單） | 已驗證（`ui_capture.py` 抓圖） |
+| 面板實際顯示 | 已驗證（Jeff 看實物：顯示正常） |
+| 觸控 | 已驗證（`GT911 at 0x5D`；Jeff 實際按：按鍵位置準確） |
+| WiFi | 已驗證（`Identified slave [esp32c6]`、`got IP`，開機後約 10 秒） |
+| 定期回報 | 已驗證（`POST take_ball_ping -> 200`，每 60 秒一次） |
+| TF 卡 | 未驗證（沒有插卡，`no usable card`） |
+| 鍵盤領球（`take_ball`）、出球 | 未驗證 |
+| 鏡頭掃碼 | 關閉 |
+
+開機時有一行 `E st7703: swap_xy is not supported by this panel`：LVGL 套件設定「不旋轉」時驅動回報的訊息，不影響顯示。
+
+### 8.5 P3 排針與繼電器接線（未驗證）
+
+P3 是 2×7、**2.0 mm 腳距**（不是常見的 2.54 mm；一般杜邦線插不上，必須用 2.0 mm 的線）。
+腳位來自原廠文件，尚未用電表量過。
+
+| 腳 | 訊號 | 腳 | 訊號 |
+|---|---|---|---|
+| 1 | 3V3 | 2 | 5V |
+| 3 | GPIO7（I2C SDA，觸控在用） | 4 | GND |
+| 5 | GPIO8（I2C SCL，觸控在用） | 6 | GPIO37（UART0，燒錄與 log） |
+| 7 | GPIO2 | 8 | GPIO38（UART0，燒錄與 log） |
+| 9 | GPIO3 | 10 | GPIO20（同時接 C6） |
+| 11 | GPIO4 | 12 | **GPIO21** |
+| 13 | GPIO5 | 14 | GPIO22（同時接 C6） |
+
+繼電器模組 HW-482（和 Guition 用的同一款）：
+
+| 繼電器模組 | P3 排針 |
+|---|---|
+| `+` | 腳 2（5V） |
+| `-` | 腳 4（GND） |
+| `S` | 腳 12（GPIO21） |
+
+- 接好後 `tools/idf_board.sh ws4b menuconfig` 設 `GOLF_MOTOR_GPIO=21`。
+- 光感測器預留腳 11（GPIO4）。
+- 不得用 GPIO20、22（接 C6）、GPIO37、38（序列埠）、GPIO7、8（觸控）。
+- GPIO2–5 同時是晶片的 JTAG 腳，可以當一般腳位用。
+
+### 8.6 鏡頭（尚未安裝）
+
+- 接座：15-pin、1.0 mm 腳距、2 lane，和 Raspberry Pi 4 以前的鏡頭接座相同。用鏡頭附的 15-pin 同面排線。
+- 建議感測器：OV5647。原廠韌體內含它的驅動；樂鑫官方 `esp_cam_sensor` 也支援，
+  不必用 Guition 那份第三方 OV02C10 驅動。
+- 必須買**可調焦**的款式。固定焦距的 OV5647 模組對焦在約 1 公尺以外，手機拿到 10–25 公分會模糊。
+- 裝上後要做：換感測器設定、重做曝光設定檔、確認影像方向、開 `GOLF_CAMERA_SCAN`、待機畫面放預覽。
+- 鏡頭的 I2C 與觸控共用 GPIO7／8。

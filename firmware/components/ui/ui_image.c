@@ -14,8 +14,14 @@ static const char *TAG = "ui_image";
 #define JPEG_TIMEOUT_MS     2000
 #define RGB565_BYTES_PER_PX 2
 
+/* 內建待機圖依板子的解析度選擇（CMakeLists.txt 的 EMBED_FILES） */
+#if CONFIG_GOLF_BOARD_WAVESHARE_4B
+extern const uint8_t standby_jpg_start[] asm("_binary_standby_720x720_jpg_start");
+extern const uint8_t standby_jpg_end[] asm("_binary_standby_720x720_jpg_end");
+#else
 extern const uint8_t standby_jpg_start[] asm("_binary_standby_jpg_start");
 extern const uint8_t standby_jpg_end[] asm("_binary_standby_jpg_end");
+#endif
 
 static lv_image_dsc_t s_standby;
 

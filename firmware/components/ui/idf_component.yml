@@ -1,8 +1,10 @@
-## 螢幕：Guition JC1060P470（7 吋 1024x600 MIPI-DSI、GT911 觸控）。
-## 面板晶片是 JD9165：出廠程式呼叫 esp_lcd_new_panel_jd9165()（開機 log 的 EK79007 字樣是 BSP 留下的）。
+## 螢幕：Guition JC1060P470（7 吋 1024x600 MIPI-DSI、GT911 觸控）與 Waveshare 4B（4 吋 720x720 ST7703）。
+## 兩個面板驅動都會下載，只編選到的板子用的那一個（CMakeLists.txt）。
+## Guition 的面板晶片是 JD9165：出廠程式呼叫 esp_lcd_new_panel_jd9165()（開機 log 的 EK79007 字樣是 BSP 留下的）。
 ## 實際版本記在 dependencies.lock。
 dependencies:
   lvgl/lvgl: "^9.2.0"
   espressif/esp_lvgl_port: "^2.6.0"
   espressif/esp_lcd_jd9165: "^2.0.2"
+  waveshare/esp_lcd_st7703: "^2.0.0"
   espressif/esp_lcd_touch_gt911: "^1.1.0"

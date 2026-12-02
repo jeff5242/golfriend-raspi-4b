@@ -13,6 +13,7 @@
 #include "esp_lvgl_port.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "hal/uart_ll.h"
 #include "hal/usb_serial_jtag_ll.h"
 #include "lvgl.h"
 #include "ui.h"
@@ -148,17 +149,34 @@ static void run_command(int c)
     printf("UIDEBUG-SHOWN %c\n", c);
 }
 
+/*
+ * 直接讀接收緩衝區，不安裝驅動程式，所以不影響 log 輸出。
+ * Guition：電腦接 P4 內建的 USB Serial/JTAG（第二主控台，只有輸出，getchar() 收不到）。
+ * Waveshare 4B：電腦接 CH343，走 UART0。
+ */
+static int read_console(uint8_t *buf, int max)
+{
+#if CONFIG_GOLF_BOARD_WAVESHARE_4B
+    int n = (int)uart_ll_get_rxfifo_len(&UART0);
+    if (n > max) {
+        n = max;
+    }
+    if (n > 0) {
+        uart_ll_read_rxfifo(&UART0, buf, (uint32_t)n);
+    }
+    return n;
+#else
+    return usb_serial_jtag_ll_read_rxfifo(buf, (uint32_t)max);
+#endif
+}
+
 static void debug_task(void *arg)
 {
     (void)arg;
     ESP_LOGW(TAG, "debug console on: c=capture s/i/q/f/h/d/e/m=demo screens");
     for (;;) {
-        /*
-         * 直接讀 USB Serial/JTAG 的接收緩衝區：這個埠是第二主控台，只有輸出，getchar() 收不到。
-         * 沒有安裝驅動程式，所以不影響 log 輸出。
-         */
         uint8_t buf[DEBUG_RX_MAX];
-        const int n = usb_serial_jtag_ll_read_rxfifo(buf, sizeof buf);
+        const int n = read_console(buf, sizeof buf);
         for (int i = 0; i < n; i++) {
             run_command(buf[i]);
         }

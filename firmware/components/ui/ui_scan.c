@@ -52,6 +52,10 @@ static void apply_status(void)
 
 void ui_scan_build(lv_obj_t *parent)
 {
+#if !CONFIG_GOLF_CAMERA_SCAN
+    (void)parent;  /* 這塊板子不掃碼：不建立預覽，其他函式看到 s_panel == NULL 就直接返回 */
+    return;
+#endif
     s_pixels = heap_caps_calloc(1, SCAN_W * SCAN_H, MALLOC_CAP_SPIRAM);
     if (s_pixels == NULL) {
         ESP_LOGW(TAG, "no memory for camera preview");

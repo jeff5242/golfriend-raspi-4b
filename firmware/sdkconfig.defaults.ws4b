@@ -1,0 +1,15 @@
+# Waveshare ESP32-P4-WIFI6-Touch-LCD-4B 專用設定，疊在 sdkconfig.defaults 之後。
+# 用 tools/idf_board.sh ws4b <idf.py 指令> 建置；不得手動只改其中一項。
+# 不得在這個檔案寫 WiFi 密碼或裝置代碼。
+CONFIG_GOLF_BOARD_WAVESHARE_4B=y
+
+# 晶片是 ESP32-P4 v3.2（2026-12-03 esptool 實測）。v3 以前與 v3 以後的韌體不能互用。
+# CONFIG_ESP32P4_SELECTS_REV_LESS_V3 is not set
+
+# Flash 32 MB（實測）。分割表沿用 16 MB 的配置，後半段沒有用到。
+# CONFIG_ESPTOOLPY_FLASHSIZE_16MB is not set
+CONFIG_ESPTOOLPY_FLASHSIZE_32MB=y
+
+# 板上只有 MIPI-CSI 接座，沒有鏡頭。裝上鏡頭並換好驅動之前不掃碼：鏡頭不啟動、待機畫面沒有預覽。
+# OV02C10 驅動的設定留著（sdkconfig.defaults），程式照編但不會執行。
+# CONFIG_GOLF_CAMERA_SCAN is not set

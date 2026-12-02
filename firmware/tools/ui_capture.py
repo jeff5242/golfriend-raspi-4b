@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """從板子抓目前的畫面，存成 PNG（寬高各縮小一半）。
 
-韌體必須開啟 menuconfig 的 GOLF_UI_DEBUG_CONSOLE，電腦接板子的 USB Serial/JTAG 埠。
+韌體必須開啟 menuconfig 的 GOLF_UI_DEBUG_CONSOLE，電腦接板子的序列埠
+（Guition：USB Serial/JTAG；Waveshare 4B：「USB TO UART」孔）。
 只用 Python 標準函式庫（macOS／Linux）：
 
     python3 tools/ui_capture.py <序列埠> <輸出.png> [示範畫面字元]
@@ -30,6 +31,8 @@ def open_port(name):
     attrs = termios.tcgetattr(fd)
     attrs[2] &= ~termios.HUPCL
     attrs[2] |= termios.CLOCAL
+    # Guition 接的是 USB Serial/JTAG，鮑率沒有作用；Waveshare 4B 走 UART0（CH343），必須是 115200
+    attrs[4] = attrs[5] = termios.B115200
     termios.tcsetattr(fd, termios.TCSANOW, attrs)
     return fd
 

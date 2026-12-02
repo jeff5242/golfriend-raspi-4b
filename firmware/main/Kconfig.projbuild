@@ -1,5 +1,27 @@
 menu "Golfriend Ball Dispenser"
 
+    choice GOLF_BOARD
+        prompt "Board"
+        default GOLF_BOARD_GUITION_JC1060P470
+        help
+            Pick with the per-board defaults file (see tools/idf_board.sh), not by hand:
+            chip revision, flash size and camera options must change together.
+
+        config GOLF_BOARD_GUITION_JC1060P470
+            bool "Guition JC1060P470C (7 inch 1024x600 JD9165, P4 v1.3, on-board OV02C10)"
+
+        config GOLF_BOARD_WAVESHARE_4B
+            bool "Waveshare ESP32-P4-WIFI6-Touch-LCD-4B (4 inch 720x720 ST7703, P4 v3.x)"
+    endchoice
+
+    config GOLF_CAMERA_SCAN
+        bool "Scan QR Code / Code 128 with the camera"
+        default y if GOLF_BOARD_GUITION_JC1060P470
+        default n
+        help
+            Off: the camera is not started and the standby screen has no preview.
+            Keypad and USB scanner still work.
+
     config GOLF_DEVICE_CODE
         string "Device code (same as Pi Desktop/DeviceName, e.g. TGSGF_1F_M1)"
         default ""

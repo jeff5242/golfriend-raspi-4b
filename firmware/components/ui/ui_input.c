@@ -5,21 +5,44 @@
 #include "ui_board.h"
 #include "ui_theme.h"
 
-/* 版面（1024x600）：左欄 400，右邊數字鍵 3 欄，最右一排功能鍵 */
+/*
+ * 版面。寬螢幕（1024x600）：左欄是輸入的字，右邊是數字鍵。
+ * 方形螢幕（720x720）：上面是輸入的字，下面是數字鍵。
+ */
+#if UI_LCD_H_RES >= 1024
 #define PANEL_WIDTH     400
+#define PANEL_HEIGHT    UI_LCD_V_RES
+#define PANEL_BORDER    LV_BORDER_SIDE_RIGHT
 #define PANEL_PAD_X     30
+#define TITLE_FONT      ui_font_tc_56
 #define TITLE_Y         150
 #define CODE_Y          250
 #define UNDERLINE_Y     332
-#define UNDERLINE_H     4
 #define COUNTDOWN_Y     360
-#define COUNTDOWN_H     12
 #define HINT_Y          384
-#define TEXT_WIDTH      (PANEL_WIDTH - 2 * PANEL_PAD_X)
 #define PAD_X           424
 #define PAD_TOP         44
 #define PAD_WIDTH       576
 #define PAD_HEIGHT      512
+#else
+#define PANEL_WIDTH     UI_LCD_H_RES
+#define PANEL_HEIGHT    256
+#define PANEL_BORDER    LV_BORDER_SIDE_BOTTOM
+#define PANEL_PAD_X     32
+#define TITLE_FONT      ui_font_tc_32
+#define TITLE_Y         44   /* 避開左上角時間、右上角網路狀態 */
+#define CODE_Y          88
+#define UNDERLINE_Y     168
+#define COUNTDOWN_Y     184
+#define HINT_Y          206
+#define PAD_X           24
+#define PAD_TOP         272
+#define PAD_WIDTH       (UI_LCD_H_RES - 2 * PAD_X)
+#define PAD_HEIGHT      (UI_LCD_V_RES - PAD_TOP - 24)
+#endif
+#define UNDERLINE_H     4
+#define COUNTDOWN_H     12
+#define TEXT_WIDTH      (PANEL_WIDTH - 2 * PANEL_PAD_X)
 #define PAD_COLS        3
 #define PAD_ROWS        4
 #define KEY_GAP         12
@@ -67,14 +90,14 @@ static void build_panel(void)
 {
     lv_obj_t *panel = lv_obj_create(s_root);
     plain(panel);
-    lv_obj_set_size(panel, PANEL_WIDTH, UI_LCD_V_RES);
+    lv_obj_set_size(panel, PANEL_WIDTH, PANEL_HEIGHT);
     lv_obj_set_style_bg_color(panel, lv_color_hex(UI_COLOR_PANEL), 0);
     lv_obj_set_style_bg_opa(panel, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_side(panel, LV_BORDER_SIDE_RIGHT, 0);
+    lv_obj_set_style_border_side(panel, PANEL_BORDER, 0);
     lv_obj_set_style_border_width(panel, 1, 0);
     lv_obj_set_style_border_color(panel, lv_color_hex(UI_COLOR_LINE), 0);
 
-    s_title = add_label(panel, &ui_font_tc_56, UI_COLOR_TEXT, TITLE_Y, "請輸入領球碼");
+    s_title = add_label(panel, &TITLE_FONT, UI_COLOR_TEXT, TITLE_Y, "請輸入領球碼");
     s_code = add_label(panel, &ui_font_tc_56, UI_COLOR_TEXT, CODE_Y, "");
 
     lv_obj_t *underline = lv_obj_create(panel);

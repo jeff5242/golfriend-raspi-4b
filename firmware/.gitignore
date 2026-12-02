@@ -3,4 +3,9 @@ managed_components/
 # sdkconfig 會存 WiFi 密碼與裝置代碼，不得進 git
 sdkconfig
 sdkconfig.old
+# 其他板子的設定（tools/idf_board.sh 產生），同樣會存密碼
+sdkconfig.ws4b
+sdkconfig.ws4b.old
+sdkconfig.local
+build_*/
 test_host/bin/

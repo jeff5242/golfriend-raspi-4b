@@ -30,15 +30,16 @@ static const char *TAG = "ui";
 #define UI_TITLE_Y           (-110)
 #define UI_MESSAGE_Y         20
 #define UI_PROGRESS_Y        130
-#define UI_PROGRESS_WIDTH    640
+#define UI_PROGRESS_WIDTH    (UI_LCD_H_RES >= 1024 ? 640 : UI_LCD_H_RES - 120)
 #define UI_PROGRESS_HEIGHT   28
 #define UI_CLOCK_PERIOD_MS   1000
 #define UI_CLOCK_VALID_YEAR  2024  /* 年份小於這個值：還沒對時 */
 #define UI_MENU_MESSAGE_Y    10   /* 選單的資訊有 4 行，位置比一般訊息低，避開標題 */
 #define UI_MENU_TITLE_Y      (-200)
-#define UI_MENU_KEY_WIDTH    240
-#define UI_MENU_KEY_HEIGHT   90
 #define UI_MENU_KEY_GAP      30
+/* 三顆鍵排一列：寬螢幕每顆 240，窄螢幕縮到放得下 */
+#define UI_MENU_KEY_WIDTH    (UI_LCD_H_RES >= 1024 ? 240 : (UI_LCD_H_RES - 48 - 2 * UI_MENU_KEY_GAP) / 3)
+#define UI_MENU_KEY_HEIGHT   90
 #define UI_MENU_KEY_BOTTOM   (-36)
 #define UI_SSID_MAX          33  /* SSID 最長 32 bytes */
 

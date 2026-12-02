@@ -22,26 +22,44 @@ static const char *TAG = "tfcard";
 #define TFCARD_D3_GPIO  42
 /*
  * 卡片 IO 電源：晶片內建 LDO 通道 4（ESP32-P4 的標準接法）。
- * 廠商 board_pins.h 寫通道 3，但通道 3 已確認是螢幕 MIPI PHY 的 2.5 V，兩者不可能共用；
- * 出廠程式有呼叫 sd_pwr_ctrl_new_on_chip_ldo。通道 4 是推論，第一次插卡時驗證。
+ * Guition：廠商 board_pins.h 寫通道 3，但通道 3 已確認是螢幕 MIPI PHY 的 2.5 V，兩者不可能共用；
+ *   出廠程式有呼叫 sd_pwr_ctrl_new_on_chip_ldo。通道 4 是推論，第一次插卡時驗證。
+ * Waveshare 4B：通道 4 是板上的 3.3 V，螢幕初始化時已經固定開在 3.3 V（ui_board.c），
+ *   這裡不得再交給 SD 驅動調整電壓（原廠 BSP 也是這樣做）。
  */
+#if CONFIG_GOLF_BOARD_WAVESHARE_4B
+#define TFCARD_POWER_BY_LDO 0
+#else
+#define TFCARD_POWER_BY_LDO 1
+#endif
 #define TFCARD_LDO_CHAN 4
 #define TFCARD_MAX_FILES 2
 
 static sdmmc_card_t *s_card;
 static sd_pwr_ctrl_handle_t s_pwr;
 
+static void release_power(void)
+{
+    if (s_pwr != NULL) {
+        sd_pwr_ctrl_del_on_chip_ldo(s_pwr);
+        s_pwr = NULL;
+    }
+}
+
 esp_err_t tfcard_mount(void)
 {
     if (s_card != NULL) {
         return ESP_OK;
     }
+    esp_err_t err = ESP_OK;
+#if TFCARD_POWER_BY_LDO
     const sd_pwr_ctrl_ldo_config_t ldo_cfg = {.ldo_chan_id = TFCARD_LDO_CHAN};
-    esp_err_t err = sd_pwr_ctrl_new_on_chip_ldo(&ldo_cfg, &s_pwr);
+    err = sd_pwr_ctrl_new_on_chip_ldo(&ldo_cfg, &s_pwr);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "card power: %s", esp_err_to_name(err));
         return err;
     }
+#endif
 
     sdmmc_host_t host = SDMMC_HOST_DEFAULT();
     host.slot = TFCARD_SLOT;
@@ -65,8 +83,7 @@ esp_err_t tfcard_mount(void)
         /* 沒插卡是最常見的情況，不算錯誤 */
         ESP_LOGI(TAG, "no usable card (%s)", esp_err_to_name(err));
         s_card = NULL;
-        sd_pwr_ctrl_del_on_chip_ldo(s_pwr);
-        s_pwr = NULL;
+        release_power();
         return err;
     }
     ESP_LOGI(TAG, "mounted, %llu MB", (unsigned long long)s_card->csd.capacity *
@@ -84,6 +101,5 @@ void tfcard_unmount(void)
         ESP_LOGW(TAG, "unmount: %s", esp_err_to_name(err));
     }
     s_card = NULL;
-    sd_pwr_ctrl_del_on_chip_ldo(s_pwr);
-    s_pwr = NULL;
+    release_power();
 }
