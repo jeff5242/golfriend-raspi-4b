@@ -1,6 +1,6 @@
 # 面板驅動與內建待機圖依板子選擇（menuconfig 的 GOLF_BOARD）
 if(CONFIG_GOLF_BOARD_WAVESHARE_4B)
-    set(ui_panel_src "ui_panel_st7703.c")
+    set(ui_panel_src "ui_panel_ws4b.c")
     set(ui_standby_jpg "assets/standby_720x720.jpg")
 else()
     set(ui_panel_src "ui_panel_jd9165.c")

@@ -1,7 +1,7 @@
 #pragma once
 /*
  * 板子的螢幕、觸控腳位與參數。板子由 menuconfig 的 GOLF_BOARD 選擇（用 tools/idf_board.sh）。
- * 面板初始化在各自的檔案：ui_panel_jd9165.c（Guition）、ui_panel_st7703.c（Waveshare 4B）。
+ * 面板初始化在各自的檔案：ui_panel_jd9165.c（Guition）、ui_panel_ws4b.c（Waveshare 4B）。
  * 加新板子時：這裡加一段腳位，另外加一個 ui_panel_*.c。
  */
 #include "esp_err.h"
@@ -11,7 +11,7 @@
 
 #if CONFIG_GOLF_BOARD_WAVESHARE_4B
 /*
- * Waveshare ESP32-P4-WIFI6-Touch-LCD-4B（4 吋 720x720 MIPI-DSI ST7703 ＋ GT911 觸控）。
+ * Waveshare ESP32-P4-WIFI6-Touch-LCD-4B（4 吋 720x720 MIPI-DSI，JD9365DA 或 ST7703 ＋ GT911 觸控）。
  * 腳位來源：原廠 BSP waveshare/esp32_p4_wifi6_touch_lcd_4b 3.0.1（2026-12-03 讀取）。
  */
 #define UI_BOARD_NAME          "Waveshare 4B"
@@ -64,3 +64,5 @@ esp_err_t ui_board_set_backlight(int percent);
 /* 各板子的面板初始化（ui_panel_*.c）。D-PHY 電源已經開好；成功時填 out->io、out->panel 並開顯示。 */
 esp_err_t ui_panel_init(ui_board_t *out);
 const char *ui_panel_name(void);
+/* 讀面板的識別碼與狀態暫存器並印在 log（除錯主控台的 L）。面板沒有回應時印錯誤。 */
+void ui_panel_log_status(void);

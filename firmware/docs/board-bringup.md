@@ -434,10 +434,10 @@ OTA 的保護與缺口：
 | 晶片 | ESP32-P4 **v3.2** | ESP32-P4 v1.3 | 實測 |
 | Flash | 32 MB | 16 MB | 實測 |
 | PSRAM | 32 MB，200 MHz | 32 MB | 實測 |
-| 面板 | 4 吋 **720x720**，ST7703，MIPI-DSI 2 lane 480 Mbps，像素時脈 38 MHz | 7 吋 1024x600，JD9165 | 備份＋BSP，實測可顯示 |
+| 面板 | 4 吋 **720x720**，MIPI-DSI 2 lane 480 Mbps。出貨有兩種：**JD9365DA**（型號 8904ANT，識別碼 `93 65 04`）或 ST7703（`38 21 1F`）。這一塊是 JD9365DA | 7 吋 1024x600，JD9165 | 實測識別碼＋原廠程式 |
 | 面板重置 | GPIO27 | GPIO0 | BSP |
 | 背光 | GPIO26，PWM 5 kHz，**反相** | GPIO23，PWM 20 kHz | BSP |
-| 背光升壓開關 | GPIO33（BL_EN）。原廠 BSP 與我們的程式都沒有控制它 | 沒有 | 文件 |
+| 背光升壓開關 | GPIO33（BL_EN）。板上已固定在高電位（2026-12-03 實測：內建上拉、下拉時都讀到 1），程式不必控制 | 沒有 | 文件＋實測 |
 | 板上 3.3 V | 晶片內建 LDO 第 4 路固定 3.3 V，螢幕初始化前必須先開 | 第 4 路只給 TF 卡 | BSP |
 | MIPI D-PHY 電源 | LDO 第 3 路 2.5 V | 相同 | BSP |
 | 觸控 | GT911，I2C SDA GPIO7／SCL GPIO8，位址 0x5D，不用 RST／INT（輪詢） | 相同 | 實測 |
@@ -445,6 +445,7 @@ OTA 的保護與缺口：
 | WiFi | ESP32-C6-MINI-1U，SDIO slot 1：CLK18 CMD19 D0–D3 14–17，重置 GPIO54 | 相同腳位 | 實測 |
 | C6 韌體版本 | 回報 0.0.0（`Version mismatch: Host [2.11.0] > Co-proc [0.0.0]`），可以連線 | 2.3.0 | 實測 |
 | TF 卡 | SDMMC slot 0：GPIO39–44；電源控制 GPIO45（文件） | 相同腳位 | BSP |
+| DSI 時脈來源 | v3 晶片必須用 `MIPI_DSI_PHY_PLLREF_CLK_SRC_DEFAULT`（XTAL）。舊名 `MIPI_DSI_PHY_CLK_SRC_DEFAULT` 在 v3.2 上會 abort | 舊名可用 | 實測 |
 | 鏡頭 | **沒有鏡頭**，只有 15-pin 1.0 mm MIPI-CSI 接座（2 lane）。原廠韌體內含 OV5647 驅動 | 內建 OV02C10 | 文件＋備份 |
 | 音訊 | ES8311＋ES7210，I2S GPIO9–13，擴大機 GPIO53。沒有用到 | 沒有 | BSP |
 | 有線網路 | 板上有 IP101 PHY，但沒有底板就沒有網路孔 | 有網路孔 | 文件 |
@@ -489,7 +490,9 @@ tools/idf_board.sh ws4b -p /dev/cu.usbmodem5CF71880091 build flash # sdkconfig.w
 | 檔案 | 內容 |
 |---|---|
 | `components/ui/ui_board.h` | 解析度、面板重置、背光、LDO |
-| `components/ui/ui_panel_st7703.c`／`ui_panel_jd9165.c` | 各板子的面板初始化 |
+| `components/ui/ui_panel_ws4b.c` | Waveshare 4B：讀面板識別碼，選 JD9365DA 或 ST7703 |
+| `components/ui/ui_panel_jd9365_720_cmds.h` | JD9365DA 初始化指令（Waveshare 原廠，Apache-2.0，未修改） |
+| `components/ui/ui_panel_jd9165.c` | Guition 的面板初始化 |
 | `components/ui/ui_input.c` | 輸入畫面：寬螢幕左右排，方形螢幕上下排 |
 | `components/ui/assets/standby_720x720.jpg` | 內建待機圖（由 1024x600 那張裁切補白） |
 | `components/tfcard/tfcard.c` | TF 卡 IO 電源的做法 |
@@ -500,9 +503,9 @@ tools/idf_board.sh ws4b -p /dev/cu.usbmodem5CF71880091 build flash # sdkconfig.w
 | 項目 | 狀態 |
 |---|---|
 | 開機、沒有 panic | 已驗證（開機 log，`chip revision: v3.2`、`Found 32MB PSRAM device`） |
-| 面板初始化 | 已驗證（`Waveshare 4B: panel ST7703 720x720 ready`） |
+| 面板識別 | 已驗證（識別碼 `93 65 04` → JD9365DA，`panel JD9365DA 720x720 ready`） |
 | 6 個畫面的排版（待機、輸入、確認、出球中、錯誤、系統選單） | 已驗證（`ui_capture.py` 抓圖） |
-| 面板實際顯示 | 已驗證（Jeff 看實物：顯示正常） |
+| 面板實際顯示 | **失敗**：插電開機後背光亮、畫面黑（見 8.7） |
 | 觸控 | 已驗證（`GT911 at 0x5D`；Jeff 實際按：按鍵位置準確） |
 | WiFi | 已驗證（`Identified slave [esp32c6]`、`got IP`，開機後約 10 秒） |
 | 定期回報 | 已驗證（`POST take_ball_ping -> 200`，每 60 秒一次） |
@@ -510,7 +513,7 @@ tools/idf_board.sh ws4b -p /dev/cu.usbmodem5CF71880091 build flash # sdkconfig.w
 | 鍵盤領球（`take_ball`）、出球 | 未驗證 |
 | 鏡頭掃碼 | 關閉 |
 
-開機時有一行 `E st7703: swap_xy is not supported by this panel`：LVGL 套件設定「不旋轉」時驅動回報的訊息，不影響顯示。
+開機時有一行 `swap_xy is not supported by this panel`：LVGL 套件設定「不旋轉」時驅動回報的訊息，不影響顯示。
 
 ### 8.5 P3 排針與繼電器接線（未驗證）
 
@@ -548,3 +551,17 @@ P3 是 2×7、**2.0 mm 腳距**（不是常見的 2.54 mm；一般杜邦線插�
 - 必須買**可調焦**的款式。固定焦距的 OV5647 模組對焦在約 1 公尺以外，手機拿到 10–25 公分會模糊。
 - 裝上後要做：換感測器設定、重做曝光設定檔、確認影像方向、開 `GOLF_CAMERA_SCAN`、待機畫面放預覽。
 - 鏡頭的 I2C 與觸控共用 GPIO7／8。
+
+### 8.7 黑畫面排查（2026-12-03，未解決）
+
+| 時間 | 程式 | 結果 |
+|---|---|---|
+| 00:48 燒錄後 | 用 ST7703 指令 | 有畫面，連續約 7 小時 |
+| 07:39 Jeff 按 reset／重插線後 | 用 ST7703 指令 | 背光亮、畫面黑 |
+| 拔電再插電 | 讀識別碼後用 JD9365DA 指令（原廠同一份） | 背光亮、畫面黑 |
+
+- 面板識別碼讀得到（`93 65 04`），所以 DSI 指令通道是通的。
+- 讀面板狀態 `0x0A` 一直是 `0x18`：已離開睡眠，但「顯示開啟」位元是 0。再送一次 `0x11`、`0x29` 也不變。
+- 推測：第一次有畫面，是原廠韌體設定好面板後，面板沒有斷電、留著原廠的設定。未確認。
+- 下一步：燒回原廠韌體、拔電再插，確認面板硬體正常；正常時再比對原廠與我們的差別。
+- 注意：燒錄與按 reset 鍵不會讓面板斷電。驗證面板設定時必須拔電再插。
