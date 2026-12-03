@@ -129,7 +129,6 @@ static void run_command(int c)
     switch (c) {
     case 'c': capture(); return;
     case 'p': probe_i2c(); return;
-    case 'L': ui_panel_log_status(); return;
     case 's': ui_show_standby(); break;
     case 'i': ui_show_input("1234567", 10000); break;
     case 'r': ui_show_scanned("9557", 5000); break;

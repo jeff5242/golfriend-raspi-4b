@@ -1,5 +1,4 @@
 #include "esp_check.h"
-#include "esp_log.h"
 #include "esp_lcd_jd9165.h"
 #include "esp_lcd_mipi_dsi.h"
 #include "esp_lcd_panel_io.h"
@@ -8,12 +7,6 @@
 #include "ui_panel_jd9165_cmds.h"
 
 static const char *TAG = "ui_panel";
-
-/* MIPI DCS 標準暫存器 */
-#define DCS_READ_ID          0x04
-#define DCS_READ_POWER_MODE  0x0A  /* bit4 = 已離開睡眠，bit2 = 顯示開啟；正常是 0x1C 或 0x9C */
-
-static esp_lcd_panel_io_handle_t s_io;
 
 /*
  * 面板是 JD9165。出廠程式的開機 log 寫「Install EK79007 LCD control panel」，
@@ -80,23 +73,7 @@ esp_err_t ui_panel_init(ui_board_t *out)
     ESP_RETURN_ON_ERROR(esp_lcd_new_panel_jd9165(out->io, &dev_cfg, &out->panel), TAG, "panel");
     ESP_RETURN_ON_ERROR(esp_lcd_panel_reset(out->panel), TAG, "panel reset");
     ESP_RETURN_ON_ERROR(esp_lcd_panel_init(out->panel), TAG, "panel init");
-    ESP_RETURN_ON_ERROR(esp_lcd_panel_disp_on_off(out->panel, true), TAG, "display on");
-    s_io = out->io;
-    ui_panel_log_status();
-    return ESP_OK;
-}
-
-void ui_panel_log_status(void)
-{
-    if (s_io == NULL) {
-        return;
-    }
-    uint8_t id[3] = {0};
-    uint8_t mode = 0;
-    const esp_err_t e1 = esp_lcd_panel_io_rx_param(s_io, DCS_READ_ID, id, sizeof id);
-    const esp_err_t e2 = esp_lcd_panel_io_rx_param(s_io, DCS_READ_POWER_MODE, &mode, 1);
-    ESP_LOGI(TAG, "JD9165 id %02X %02X %02X (%s), power mode 0x%02X (%s)", id[0], id[1], id[2],
-             esp_err_to_name(e1), mode, esp_err_to_name(e2));
+    return esp_lcd_panel_disp_on_off(out->panel, true);
 }
 
 const char *ui_panel_name(void)

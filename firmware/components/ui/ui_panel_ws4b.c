@@ -25,10 +25,15 @@ static const char *TAG = "ui_panel";
  * 所以「換了程式後畫面正常」不代表初始化指令是對的，必須重新插電再確認一次。
  */
 
+/*
+ * 面板開始收影像（esp_lcd_panel_init 啟動 DPI）之後，不得再向面板讀任何暫存器。
+ * 2026-12-03 實測：影像開始後讀識別碼與電源狀態，面板就背光亮、畫面黑，拔電再插也一樣
+ * （每次開機都會再讀一次）。原廠程式也只在送影像之前讀。寫入指令沒有這個問題。
+ */
+
 /* MIPI DCS 標準暫存器 */
 #define DCS_READ_ID          0x04
 #define DCS_READ_POWER_MODE  0x0A  /* bit4 = 已離開睡眠，bit2 = 顯示開啟；正常是 0x1C 或 0x9C */
-#define DCS_READ_DISP_STATUS 0x09
 
 #define PANEL_ID_LEN         3
 #define PANEL_DSI_LANES      2
@@ -50,7 +55,6 @@ static const char *TAG = "ui_panel";
 static const uint8_t ID_ST7703[PANEL_ID_LEN] = {0x38, 0x21, 0x1F};
 static const uint8_t ID_JD9365[PANEL_ID_LEN] = {0x93, 0x65, 0x04};
 
-static esp_lcd_panel_io_handle_t s_io;
 static const char *s_name = "unknown";
 
 /* 面板驅動要到建立之後才重置；識別碼要先重置才讀得到，所以這裡自己拉一次重置腳 */
@@ -140,6 +144,10 @@ esp_err_t ui_panel_init(ui_board_t *out)
     };
     ESP_RETURN_ON_ERROR(esp_lcd_new_panel_io_dbi(dsi, &dbi_cfg, &out->io), TAG, "DBI io");
 
+    /* 重置前的面板狀態：按 reset 或重新燒錄時面板沒有斷電，這裡看得到上一個程式留下的狀態 */
+    uint8_t before = 0;
+    const esp_err_t before_err = esp_lcd_panel_io_rx_param(out->io, DCS_READ_POWER_MODE, &before, 1);
+    ESP_LOGI(TAG, "power mode before reset 0x%02X (%s)", before, esp_err_to_name(before_err));
     ESP_RETURN_ON_ERROR(reset_for_probe(), TAG, "panel reset");
     uint8_t id[PANEL_ID_LEN] = {0};
     ESP_RETURN_ON_ERROR(esp_lcd_panel_io_rx_param(out->io, DCS_READ_ID, id, sizeof id), TAG,
@@ -163,22 +171,7 @@ esp_err_t ui_panel_init(ui_board_t *out)
     ESP_RETURN_ON_ERROR(esp_lcd_panel_reset(out->panel), TAG, "panel reset");
     ESP_RETURN_ON_ERROR(esp_lcd_panel_init(out->panel), TAG, "panel init");
     ESP_RETURN_ON_ERROR(esp_lcd_panel_disp_on_off(out->panel, true), TAG, "display on");
-    s_io = out->io;
-    ui_panel_log_status();
     return ESP_OK;
-}
-
-void ui_panel_log_status(void)
-{
-    if (s_io == NULL) {
-        return;
-    }
-    uint8_t id[PANEL_ID_LEN] = {0};
-    uint8_t mode = 0;
-    const esp_err_t e1 = esp_lcd_panel_io_rx_param(s_io, DCS_READ_ID, id, sizeof id);
-    const esp_err_t e2 = esp_lcd_panel_io_rx_param(s_io, DCS_READ_POWER_MODE, &mode, 1);
-    ESP_LOGI(TAG, "%s id %02X %02X %02X (%s), power mode 0x%02X (%s)", s_name, id[0], id[1], id[2],
-             esp_err_to_name(e1), mode, esp_err_to_name(e2));
 }
 
 const char *ui_panel_name(void)

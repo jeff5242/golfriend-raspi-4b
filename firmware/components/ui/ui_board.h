@@ -64,5 +64,3 @@ esp_err_t ui_board_set_backlight(int percent);
 /* 各板子的面板初始化（ui_panel_*.c）。D-PHY 電源已經開好；成功時填 out->io、out->panel 並開顯示。 */
 esp_err_t ui_panel_init(ui_board_t *out);
 const char *ui_panel_name(void);
-/* 讀面板的識別碼與狀態暫存器並印在 log（除錯主控台的 L）。面板沒有回應時印錯誤。 */
-void ui_panel_log_status(void);
