@@ -43,7 +43,12 @@ static const char *const PATTERNS[107] = {
 #define MAX_RUNS         512
 #define MAX_SYMBOLS      48
 #define BLOCK            32    /* 算區域亮度用的區塊寬度（像素） */
-#define MIN_CONTRAST     48    /* 區域最亮與最暗差不到這個值：當成沒有條碼 */
+/*
+ * 區域最亮與最暗差不到這個值：當成沒有條碼。
+ * 原本 48：暗的手機螢幕黑白差距不到 48，條碼後半段被當成白色、誤判成「只拍到半截」（2026-11-23 實測）。
+ * 放低不會多讀錯：還要通過符號比對、檢查碼，鏡頭端還要 2 秒內讀到兩次相同內容。
+ */
+#define MIN_CONTRAST     20
 #define MAX_AVG_VARIANCE 0.25f /* 同 ZXing：整個符號的平均誤差上限（單位寬度的比例） */
 #define MAX_ONE_VARIANCE 0.7f  /* 同 ZXing：單一段的誤差上限 */
 

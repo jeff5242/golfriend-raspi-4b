@@ -31,6 +31,10 @@ def check(path):
         errors.append("最外圈的權重合計不得超過中間 3x3 的四分之一")
     if not luma["target_low"] < luma["target"] < luma["target_high"]:
         errors.append("target 必須在 target_low 和 target_high 之間")
+    if luma["high_regions"] != 1:
+        # 少於 high_regions 格過亮時，那幾格會被排除在測光外。手機螢幕通常只佔 1～2 格，
+        # 被排除後曝光只看周圍較暗的地方，反而把螢幕拉得更亮（2026-11-23 實測過曝）
+        errors.append("high_regions 必須是 1（過亮的螢幕不得被排除在測光外）")
     if agc.get("mode") != "high_light_priority":
         errors.append("mode 必須是 high_light_priority（亮的地方不得過曝）")
     return errors

@@ -41,12 +41,12 @@
             "f_m0": 0.42,
             "luma_adjust": {
                 "target_low": 40,
-                "target_high": 72,
-                "target": 60,
+                "target_high": 60,
+                "target": 50,
                 "low_threshold": 14,
                 "low_regions": 5,
                 "high_threshold": 239,
-                "high_regions": 3,
+                "high_regions": 1,
                 "weight": [
                     0,
                     0,

@@ -1,5 +1,6 @@
 #include "camera.h"
 #include "code128.h"
+#include "motion.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -41,6 +42,7 @@ static const char *TAG = "camera";
 #define BARCODE_BOTTOM_PCT  85
 #define BARCODE_CONFIRM_MS  2000         /* 一維條碼的檢查碼比較弱：這段時間內讀到兩次相同內容才算數 */
 #define CAM_MAX_WIDTH       1920
+#define CAM_PREVIEW_HOLD_MS 20000        /* 畫面沒有變動這麼久後隱藏預覽 */
 #define DUMP_STEP           2            /* 除錯影像再縮一半，傳輸比較快 */
 
 static camera_code_cb_t s_cb;
@@ -279,6 +281,9 @@ static void camera_task(void *arg)
     int partial_frames = 0;
     int64_t work_us = 0;
     int64_t stats_t0 = esp_timer_get_time();
+    motion_t motion = {0};
+    bool preview_active = false;
+    bool moved = false;
     for (;;) {
         struct v4l2_buffer b = {.type = V4L2_BUF_TYPE_VIDEO_CAPTURE, .memory = V4L2_MEMORY_MMAP};
         if (ioctl(fd, VIDIOC_DQBUF, &b) != 0) {
@@ -309,8 +314,12 @@ static void camera_task(void *arg)
             s_dump_next = false;
             dump_gray(gray, gw, gh);  /* quirc_end 會改寫緩衝區，所以先印 */
         }
-        if (s_observer.on_preview != NULL && whole) {
-            s_observer.on_preview(gray, gw, gh, s_observer.ctx);
+        if (whole) {
+            /* 只比整張的那一種：兩種取法的畫面範圍不同，交錯比會一直判成有變動 */
+            moved = motion_detect(&motion, gray, gw, gh);
+            if (s_observer.on_preview != NULL) {
+                s_observer.on_preview(gray, gw, gh, s_observer.ctx);
+            }
         }
         quirc_end(q);
         int read = 0;
@@ -328,6 +337,16 @@ static void camera_task(void *arg)
             }
         }
         decoded += read;
+        /* 畫面有變動、或看到碼：顯示預覽；20 秒沒有就隱藏 */
+        const bool active = motion_activity(&motion, (whole && moved) || seen != QR_SCAN_IDLE,
+                                            (uint32_t)(esp_timer_get_time() / 1000),
+                                            CAM_PREVIEW_HOLD_MS);
+        if (active != preview_active) {
+            preview_active = active;
+            if (s_observer.on_activity != NULL) {
+                s_observer.on_activity(active, s_observer.ctx);
+            }
+        }
         found_frames += seen != QR_SCAN_IDLE ? 1 : 0;
         work_us += esp_timer_get_time() - t0;
         frames++;

@@ -340,8 +340,11 @@ menuconfig 的項目都在「Golfriend Ball Dispenser」選單：
 - 辨識輪流用兩種影像：整張縮一半（近的碼）、中間 644x364 不縮小（遠的碼）。
 - 感光元件輸出的影像左右相反，辨識前先翻正。
 - 待機畫面右下角有鏡頭預覽、對準框與狀態文字（灰：把條碼放進框裡；黃：偵測到 QR Code、請拿穩，或請拿遠一點；綠：已讀取）。離開待機畫面時預覽會清空。
+- 預覽外框是螢幕的 1/4（512x300），影像 432x244。
+- 預覽平常隱藏，待機圖整張露出來。鏡頭畫面有變動（扣掉自動曝光造成的整體亮度變化後，16x9 格中至少 3 格明顯變化）或看到碼時才出現，最後一次變動後 20 秒隱藏（`components/camera/motion.c`）。隱藏時照常辨識。
 - 「請拿遠一點」：一維條碼只拍到半截（有起始碼或結束碼，加上至少 3 個符號，另一端在影像外）。
 - 曝光以畫面中央為準：`components/camera/cfg/ov02c10_scan.json`（說明見同目錄 `README.md`）。
+- 自動曝光必須開 `CONFIG_ESP_VIDEO_ENABLE_ISP_PIPELINE_CONTROLLER`。`sdkconfig` 裡寫「not set」時，`sdkconfig.defaults` 的 `=y` 不會生效，鏡頭會停在初始曝光、手機螢幕過曝讀不到碼。建置後檢查 `grep ISP_PIPELINE_CONTROLLER sdkconfig`；開機 log 要有 `ov02c10: set exposure`。
 - QR Code 的內容：App 寫 `%` 加領球碼（例如 `%2811`）。板子只留數字，其他字元全部拿掉。沒有數字或超過 31 位的內容不處理。
 - 注意：產生 QR Code 的程式不得把內容當成網址編碼解開。2026-11-23 實測，`%2811` 被解成 `(11`（`%28` = `(`），板子只讀得到 `11`。
 - 除錯：`python3 tools/cam_capture.py /dev/cu.usbmodem101 out.pgm` 抓一張鏡頭影像（要開 `GOLF_UI_DEBUG_CONSOLE`）。log 每 30 秒印一次張數與每張處理時間。

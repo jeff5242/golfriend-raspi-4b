@@ -239,6 +239,60 @@ static void test_noise_and_blank_rows_are_rejected(void)
     CHECK(false_partials <= 2);  /* 提示文字偶爾誤報可以接受，但不得常常出現 */
 }
 
+/* 把畫好的黑白列換成另一組亮度：暗的手機螢幕，白底不夠亮、黑白差距小 */
+static void remap(uint8_t *row, int n, int white, int black)
+{
+    for (int i = 0; i < n; i++) {
+        row[i] = (uint8_t)(black + (row[i] - BLACK) * (white - black) / (WHITE - BLACK));
+    }
+}
+
+static void test_dim_screen_low_contrast_decodes(void)
+{
+    /* 2026-11-23 實測：暗的螢幕讀不到，黑白差距不到 48 的地方整段被當成白色 */
+    uint8_t row[ROW_MAX];
+    char out[CODE128_TEXT_MAX];
+    const int n = draw(APP_RUNS, APP_RUN_COUNT, 0.5f, 40, row);
+    remap(row, n, 70, 40);
+    blur(row, n);
+    CHECK(code128_scan_row(row, n, out, sizeof out) == CODE128_OK);
+    CHECK_STR(out, "%4346");
+}
+
+static void test_fading_contrast_is_not_reported_as_cut_off(void)
+{
+    /* 左邊對比夠、往右越來越低（螢幕角度）。以前右半段被當成白色，誤判成「只拍到半截」 */
+    uint8_t row[ROW_MAX];
+    char out[CODE128_TEXT_MAX];
+    const int n = draw(APP_RUNS, APP_RUN_COUNT, 0.5f, 40, row);
+    for (int i = 0; i < n; i++) {
+        const int span = 70 - 45 * i / n;  /* 黑白差距從 70 降到 25 */
+        row[i] = (uint8_t)(40 + (row[i] - BLACK) * span / (WHITE - BLACK));
+    }
+    CHECK(code128_scan_row(row, n, out, sizeof out) == CODE128_OK);
+    CHECK_STR(out, "%4346");
+}
+
+static void test_flat_noise_is_rejected(void)
+{
+    /* 沒有條碼、只有雜訊的畫面（門檻放低後不得被當成條碼或半截條碼） */
+    uint8_t row[ROW_MAX];
+    char out[CODE128_TEXT_MAX];
+    srand(4321);
+    int false_reads = 0;
+    int false_partials = 0;
+    for (int round = 0; round < 2000; round++) {
+        const int base = 40 + rand() % 150;
+        for (int i = 0; i < ROW_MAX; i++) {
+            row[i] = (uint8_t)(base + rand() % 25 - 12);  /* 正負 12 的雜訊 */
+        }
+        if (code128_scan_row(row, ROW_MAX, out, sizeof out) == CODE128_OK) false_reads++;
+        if (code128_scan_row(row, ROW_MAX, out, sizeof out) == CODE128_PARTIAL) false_partials++;
+    }
+    CHECK(false_reads == 0);
+    CHECK(false_partials <= 2);
+}
+
 static void test_bad_arguments(void)
 {
     uint8_t row[16] = {0};
@@ -273,6 +327,9 @@ int main(void)
     RUN(test_scan_is_not_partial_for_a_start_code_alone);
     RUN(test_scan_is_not_partial_for_a_damaged_complete_barcode);
     RUN(test_noise_and_blank_rows_are_rejected);
+    RUN(test_dim_screen_low_contrast_decodes);
+    RUN(test_fading_contrast_is_not_reported_as_cut_off);
+    RUN(test_flat_noise_is_rejected);
     RUN(test_bad_arguments);
     RUN(test_output_too_small_is_rejected);
     return TEST_SUMMARY();
